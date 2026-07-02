@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Ateliê de Cerâmica - Gestão de Esmaltes Cone 6</title>
+    <style>
+        :root {
+            --primary: #8B5A2B;
+            --primary-light: #CD853F;
+            --bg: #FDFBF7;
+            --card-bg: #FFFFFF;
+            --text: #3E2723;
+            --border: #D7CCC8;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+        body { background-color: var(--bg); color: var(--text); padding: 20px; }
+        .container { max-width: 900px; margin: 0 auto; }
+        header { text-align: center; margin-bottom: 30px; border-bottom: 2px solid var(--primary); padding-bottom: 15px; }
+        header h1 { color: var(--primary); font-size: 24px; }
+        header p { font-size: 14px; color: #6D4C41; }
+
+        .grid { display: grid; grid-template-columns: 1fr; gap: 20px; }
+        @media (min-width: 768px) { .grid { grid-template-columns: 1fr 1fr; } }
+
+        .card { background: var(--card-bg); border: 1px solid var(--border); border-radius: 8px; padding: 20px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); }
+        h2 { font-size: 18px; margin-bottom: 15px; color: var(--primary); border-bottom: 1px solid var(--border); padding-bottom: 5px; }
+
+        .form-group { margin-bottom: 12px; }
+        label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 5px; }
+        input, select, textarea { width: 100%; padding: 8px; border: 1px solid var(--border); border-radius: 4px; font-size: 14px; background: #FAFAFA; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); background: #FFF; }
+
+        .row { display: flex; gap: 10px; margin-bottom: 8px; align-items: center; }
+        .row input[type="text"] { flex: 2; }
+        .row input[type="number"] { flex: 1; }
+
+        .btn { background: var(--primary); color: white; border: none; padding: 10px 15px; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 14px; transition: background 0.2s; width: 100%; }
+        .btn:hover { background: var(--primary-light); }
+        .btn-sec { background: #E0E0E0; color: #333; margin-top: 5px; }
+        .btn-sec:hover { background: #D5D5D5; }
+        .btn-danger { background: #C62828; color: white; width: auto; padding: 5px 10px; font-size: 12px; }
+
+        .umf-box { background: #EFEBE9; padding: 12px; border-radius: 6px; font-size: 13px; margin-top: 15px; }
+        .umf-badge { inline-size: auto; padding: 3px 8px; border-radius: 3px; font-weight: bold; color: white; display: inline-block; margin-top: 5px; }
+
+        .lista-receitas { margin-top: 20px; }
+        .item-receita { padding: 12px; border: 1px solid var(--border); border-radius: 4px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center; background: white; cursor: pointer; }
+        .item-receita:hover { border-color: var(--primary); background: #FFFDFB; }
+        
+        .radio-group { display: flex; gap: 15px; padding: 5px 0; }
+        .radio-group label { display: flex; align-items: center; gap: 5px; font-weight: normal; cursor: pointer; }
+        .radio-group input { width: auto; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <header>
+        <h1>Calculadora de Esmaltes de Alta Temperatura</h1>
+        <p>Modelagem de Receitas, Lote e Análise de Fusão • Cone 6 (1240°C)</p>
+    </header>
+
+    <div class="grid">
+        <div class="card">
+            <h2>Formulação & Cálculo de Lote</h2>
+            <div class="form-group">
+                <label for="nomeEsmalte">Nome do Esmalte / Código do Teste</label>
+                <input type="text" id="nomeEsmalte" placeholder="Ex: Azul Rutilo Provisório 01">
+            </div>
+
+            <div class="form-group">
+                <label for="pesoLote">Peso Total do Lote desejado (Gramas)</label>
+                <input type="number" id="pesoLote" value="500" min="1" oninput="calcularGramas()">
+            </div>
+
+            <div id="secaoIngredientes">
+                <label>Ingredientes Base (Devem somar 100%)</label>
+                <div id="containerIngredientes">
+                    </div>
+                <button type="button" class="btn btn-sec" onclick="adicionarIngredienteRow('', 0)">+ Adicionar Ingrediente Base</button>
+            </div>
+
+            <div id="secaoAditivos" style="margin-top: 15px;">
+                <label>Aditivos / Óxidos Corantes (% extra fora dos 100%)</label>
+                <div id="containerAditivos">
+                    </div>
+                <button type="button" class="btn btn-sec" onclick="adicionarAditivoRow('', 0)">+ Adicionar Aditivo/Óxido</button>
+            </div>
+
+            <div class="umf-box">
+                <strong>🧪 Estimativa Química Base (Cone 6):</strong>
+                <div style="display: flex; justify-content: space-between; margin-top: 8px;">
+                    <div>Alumina (Estabilizador): <input type="number" id="quimAlumina" value="0.35" step="0.01" style="width:70px; padding:2px;" oninput="calcularUMF()"></div>
+                    <div>Sílica (Formador): <input type="number" id="quimSilica" value="3.20" step="0.01" style="width:70px; padding:2px;" oninput="calcularUMF()"></div>
+                </div>
+                <div style="margin-top: 8px;" id="resultadoUmfText">Relação Si:Al: 9.14</div>
+                <div id="badgeEstilo" class="umf-badge" style="background-color: green;">Carregando análise...</div>
+            </div>
+        </div>
+
+        <div class="card" style="display: flex; flex-direction: column; justify-content: space-between;">
+            <div>
+                <h2>Ficha de Acompanhamento & Queima</h2>
+                
+                <div class="form-group">
+                    <label>Tipo de Argila Utilizada</label>
+                    <div class="radio-group">
+                        <label><input type="radio" name="tipoArgila" value="Marfim" checked> Marfim</label>
+                        <label><input type="radio" name="tipoArgila" value="Tabaco"> Tabaco</label>
+                        <label><input type="radio" name="tipoArgila" value="Outra"> Outra</label>
+                    </div>
+                </div>
+
+                <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label for="densidade">Densidade da Barbotina (g/ml)</label>
+                        <input type="text" id="densidade" placeholder="Ex: 1.45">
+                    </div>
+                    <div class="form-group">
+                        <label for="aplicacao">Aplicação</label>
+                        <select id="aplicacao">
+                            <option value="Imersão">Imersão</option>
+                            <option value="Pincel">Pincel</option>
+                            <option value="Pistola">Pistola</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="grid" style="grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-group">
+                        <label for="textura">Textura Pós-Queima</label>
+                        <select id="textura">
+                            <option value="Brilhante">Brilhante</option>
+                            <option value="Acetinado">Acetinado</option>
+                            <option value="Fosco">Fosco</option>
+                            <option value="Rugoso/Defeito">Rugoso / Com Defeito</option>
+                        </select>
+                    </div>
+                    <div class="form-group">
+                        <label for="escorrimento">Escorrimento</label>
+                        <select id="escorrimento">
+                            <option value="Nenhum">Nenhum</option>
+                            <option value="Baixo">Baixo (Estável)</option>
+                            <option value="Médio">Médio</option>
+                            <option value="Alto">Alto (Escorreu na placa)</option>
+                        </select>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="notasResultado">Notas de Resultado do Teste</label>
+                    <textarea id="notasResultado" rows="4" placeholder="Descreva a cor, variações de espessura, presença de micro-cristais, furos de agulha ou gretamento..."></textarea>
+                </div>
+            </div>
+
+            <button type="button" class="btn" style="margin-top: 15px;" onclick="salvarReceitaCompleta()">💾 Salvar/Modificar Receita</button>
+        </div>
+    </div>
+
+    <div class="card lista-receitas">
+        <h2>📋 Arquivo do Ateliê (Receitas Ativas)</h2>
+        <div id="listaSalvas">
+            </div>
+    </div>
+</div>
+
+<script>
+    // 5 Receitas clássicas pré-configuradas para Cone 6
+    const receitasIniciaisDefinidas = [
+        {
+            id: 1001,
+            nome: "Azul Rutilo Tradicional (Cone 6)",
+            pesoLote: "500",
+            quimAlumina: "0.36",
+            quimSilica: "3.30",
+            tipoArgila: "Marfim",
+            densidade: "1.43",
+            aplicacao: "Imersão",
+            textura: "Brilhante",
+            escorrimento: "Baixo",
+            notasResultado: "Esmalte brilhante, azulado com nuances sutis onde a camada fica mais espessa e tons de mel onde quebra nas arestas. Excelente estabilidade a 1240°C.",
+            ingredientes: [
+                { nome: "Feldspato Potássico", pct: 40 },
+                { nome: "Sílica (Quartzo)", pct: 30 },
+                { nome: "Caulim", pct: 15 },
+                { nome: "Carbonato de Cálcio (Chalk)", pct: 15 }
+            ],
+            aditivos: [
+                { nome: "Rutilo", pct: 4 },
+                { nome: "Óxido de Ferro Vermelho", pct: 1 }
+            ]
+        },
+        {
+            id: 1002,
+            nome: "Branco Cetim Opaco (Cone 6)",
+            pesoLote: "500",
+            quimAlumina: "0.38",
+            quimSilica: "2.80",
+            tipoArgila: "Marfim",
+            densidade: "1.45",
+            aplicacao: "Imersão",
+            textura: "Acetinado",
+            escorrimento: "Nenhum",
+            notasResultado: "Toque extremamente sedoso, opaco e plano. Não escorre. Excelente base para receber outros corantes ou óxidos sobrepostos.",
+            ingredientes: [
+                { nome: "Nepheline Syenite", pct: 40 },
+                { nome: "Sílica (Quartzo)", pct: 25 },
+                { nome: "Dolomita", pct: 15 },
+                { nome: "Caulim", pct: 10 },
+                { nome: "Carbonato de Cálcio", pct: 10 }
+            ],
+            aditivos: [
+                { nome: "Silicato de Zircônio (Zircopax)", pct: 8 }
+            ]
+        },
+        {
+            id: 1003,
+            nome: "Verde Celadon Transparente (Cone 6)",
+            pesoLote: "500",
+            quimAlumina: "0.34",
+            quimSilica: "3.40",
+            tipoArgila: "Marfim",
+            densidade: "1.40",
+            aplicacao: "Imersão",
+            textura: "Brilhante",
+            escorrimento: "Baixo",
+            notasResultado: "Esmalte translúcido ideal para peças com texturas ou relevos. Tom verde-oliva clássico muito suave em queima oxidante.",
+            ingredientes: [
+                { nome: "Feldspato Potássico", pct: 45 },
+                { nome: "Sílica (Quartzo)", pct: 28 },
+                { nome: "Carbonato de Cálcio", pct: 15 },
+                { nome: "Caulim", pct: 12 }
+            ],
+            aditivos: [
+                { nome: "Óxido de Ferro Vermelho", pct: 1.5 },
+                { nome: "Carbonato de Cobre", pct: 0.5 }
+            ]
+        },
+        {
+            id: 1004,
+            nome: "Fosco de Magnésia / Texturado (Cone 6)",
+            pesoLote: "500",
+            quimAlumina: "0.28",
+            quimSilica: "1.90",
+            tipoArgila: "Tabaco",
+            densidade: "1.44",
+            aplicacao: "Pincel",
+            textura: "Fosco",
+            escorrimento: "Nenhum",
+            notasResultado: "Fosco opaco estrito por saturação de magnésia da dolomita. Responde muito bem sobre argila Tabaco escura, gerando contrastes interessantes.",
+            ingredientes: [
+                { nome: "Feldspato Nepheline Syenite", pct: 45 },
+                { nome: "Dolomita", pct: 22 },
+                { nome: "Caulim", pct: 18 },
+                { nome: "Sílica (Quartzo)", pct: 15 }
+            ],
+            aditivos: [
+                { nome: "Dióxido de Manganês", pct: 2 }
+            ]
+        },
+        {
+            id: 1005,
+            nome: "Preto Espelho Metálico (Cone 6)",
+            pesoLote: "500",
+            quimAlumina: "0.35",
+            quimSilica: "3.10",
+            tipoArgila: "Marfim",
+            densidade: "1.46",
+            aplicacao: "Imersão",
+            textura: "Brilhante",
+            escorrimento: "Baixo",
+            notasResultado: "Esmalte brilhante preto profundo, reflexivo. Em queimas com resfriamento lento pode desenvolver pequenas pontuações metálicas.",
+            ingredientes: [
+                { nome: "Feldspato Potássico", pct: 40 },
+                { nome: "Sílica (Quartzo)", pct: 30 },
+                { nome: "Carbonato de Cálcio", pct: 15 },
+                { nome: "Caulim", pct: 15 }
+            ],
+            aditivos: [
+                { nome: "Óxido de Ferro Vermelho", pct: 6 },
+                { nome: "Óxido de Manganês", pct: 3 },
+                { nome: "Óxido de Cobalto", pct: 1 }
+            ]
+        }
+    ];
+
+    // Puxa do localStorage ou usa as 5 padrão caso esteja vazio
+    let receitasSalvas = JSON.parse(localStorage.getItem('receitas_cone6'));
+    if (!receitasSalvas || receitasSalvas.length === 0) {
+        receitasSalvas = receitasIniciaisDefinidas;
+        localStorage.setItem('receitas_cone6', JSON.stringify(receitasSalvas));
+    }
+
+    function inicializarApp() {
+        // Carrega por padrão a primeira receita da lista na tela
+        carregarReceita(receitasSalvas[0].id);
+        renderizarLista();
+    }
+
+    function adicionarIngredienteRow(nome = '', pct = 0) {
+        const container = document.getElementById('containerIngredientes');
+        const div = document.createElement('div');
+        div.className = 'row ingrediente-item';
+        div.innerHTML = `
+            <input type="text" placeholder="Ingrediente" value="${nome}" class="ing-nome">
+            <input type="number" placeholder="%" value="${pct}" class="ing-pct" oninput="calcularGramas()" step="any">%
+            <span class="ing-g" style="min-width:70px; text-align:right; font-weight:bold; color:var(--primary);">0g</span>
+            <button type="button" class="btn btn-danger" onclick="this.parentElement.remove(); calcularGramas();">X</button>
+        `;
+        container.appendChild(div);
+        calcularGramas();
+    }
+
+    function adicionarAditivoRow(nome = '', pct = 0) {
+        const container = document.getElementById('containerAditivos');
+        const div = document.createElement('div');
+        div.className = 'row aditivo-item';
+        div.innerHTML = `
+            <input type="text" placeholder="Oxido / Corante" value="${nome}" class="adi-nome">
+            <input type="number" placeholder="%" value="${pct}" class="adi-pct" oninput="calcularGramas()" step="any">%
+            <span class="adi-g" style="min-width:70px; text-align:right; font-weight:bold; color:#455A64;">0g</span>
+            <button type="button" class="btn btn-danger" onclick="this.parentElement.remove(); calcularGramas();">X</button>
+        `;
+        container.appendChild(div);
+        calcularGramas();
+    }
+
+    function calcularGramas() {
+        const pesoLote = parseFloat(document.getElementById('pesoLote').value) || 0;
+
+        const rowsIng = document.querySelectorAll('.ingrediente-item');
+        rowsIng.forEach(row => {
+            const pct = parseFloat(row.querySelector('.ing-pct').value) || 0;
+            const gramas = (pct / 100) * pesoLote;
+            row.querySelector('.ing-g').innerText = gramas.toFixed(1) + 'g';
+        });
+
+        const rowsAdi = document.querySelectorAll('.aditivo-item');
+        rowsAdi.forEach(row => {
+            const pct = parseFloat(row.querySelector('.adi-pct').value) || 0;
+            const gramas = (pct / 100) * pesoLote;
+            row.querySelector('.adi-g').innerText = gramas.toFixed(1) + 'g';
+        });
+
+        calcularUMF();
+    }
+
+    function calcularUMF() {
+        const al = parseFloat(document.getElementById('quimAlumina').value) || 0.01;
+        const si = parseFloat(document.getElementById('quimSilica').value) || 0;
+        
+        const relacao = si / al;
+        document.getElementById('resultadoUmfText').innerText = `Relação Sílica : Alumina = ${relacao.toFixed(2)}`;
+
+        const badge = document.getElementById('badgeEstilo');
+        
+        if (relacao < 5) {
+            badge.innerText = "Sub-fundido / Muito Fosco ou Instável";
+            badge.style.backgroundColor = "#D32F2F";
+        } else if (relacao >= 5 && relacao < 8) {
+            badge.innerText = "Superfície Fosca a Acetinada";
+            badge.style.backgroundColor = "#F57C00";
+        } else if (relacao >= 8 && relacao <= 12) {
+            badge.innerText = "Esmalte Brilhante / Estável Perfeito";
+            badge.style.backgroundColor = "#388E3C";
+        } else {
+            badge.innerText = "Excesso de Sílica (Risco de não fundir totalmente)";
+            badge.style.backgroundColor = "#1976D2";
+        }
+    }
+
+    function obterDadosTela() {
+        const nome = document.getElementById('nomeEsmalte').value || "Esmalte Modificado";
+        const pesoLote = document.getElementById('pesoLote').value;
+        const quimAlumina = document.getElementById('quimAlumina').value;
+        const quimSilica = document.getElementById('quimSilica').value;
+        const tipoArgila = document.querySelector('input[name="tipoArgila"]:checked').value;
+        const densidade = document.getElementById('densidade').value;
+        const aplicacao = document.getElementById('aplicacao').value;
+        const textura = document.getElementById('textura').value;
+        const escorrimento = document.getElementById('escorrimento').value;
+        const notasResultado = document.getElementById('notasResultado').value;
+
+        let ingredientes = [];
+        document.querySelectorAll('.ingrediente-item').forEach(row => {
+            ingredientes.push({
+                nome: row.querySelector('.ing-nome').value,
+                pct: parseFloat(row.querySelector('.ing-pct').value) || 0
+            });
+        });
+
+        let aditivos = [];
+        document.querySelectorAll('.aditivo-item').forEach(row => {
+            aditivos.push({
+                nome: row.querySelector('.adi-nome').value,
+                pct: parseFloat(row.querySelector('.adi-pct').value) || 0
+            });
+        });
+
+        return {
+            id: Date.now(),
+            nome, pesoLote, quimAlumina, quimSilica, tipoArgila, densidade, aplicacao, textura, escorrimento, notasResultado, ingredientes, aditivos
+        };
+    }
+
+    function salvarReceitaCompleta() {
+        const novaReceita = obterDadosTela();
+        
+        const index = receitasSalvas.findIndex(r => r.nome.toLowerCase() === novaReceita.nome.toLowerCase());
+        if (index > -1) {
+            // Atualiza existente se tiver exatamente o mesmo nome
+            novaReceita.id = receitasSalvas[index].id;
+            receitasSalvas[index] = novaReceita;
+        } else {
+            receitasSalvas.push(novaReceita);
+        }
+
+        localStorage.setItem('receitas_cone6', JSON.stringify(receitasSalvas));
+        renderizarLista();
+        alert(`Sucesso! "${novaReceita.nome}" foi arquivado.`);
+    }
+
+    function carregarReceita(id) {
+        const receita = receitasSalvas.find(r => r.id === id);
+        if (!receita) return;
+
+        document.getElementById('nomeEsmalte').value = receita.nome;
+        document.getElementById('pesoLote').value = receita.pesoLote || 500;
+        document.getElementById('quimAlumina').value = receita.quimAlumina || 0.35;
+        document.getElementById('quimSilica').value = receita.quimSilica || 3.20;
+        
+        const radio = document.querySelector(`input[name="tipoArgila"][value="${receita.tipoArgila}"]`);
+        if (radio) radio.checked = true;
+
+        document.getElementById('densidade').value = receita.densidade || '';
+        document.getElementById('aplicacao').value = receita.aplicacao || 'Imersão';
+        document.getElementById('textura').value = receita.textura || 'Brilhante';
+        document.getElementById('escorrimento').value = receita.escorrimento || 'Nenhum';
+        document.getElementById('notasResultado').value = receita.notasResultado || '';
+
+        const containerIng = document.getElementById('containerIngredientes');
+        containerIng.innerHTML = '';
+        receita.ingredientes.forEach(ing => adicionarIngredienteRow(ing.nome, ing.pct));
+
+        const containerAdi = document.getElementById('containerAditivos');
+        containerAdi.innerHTML = '';
+        if (receita.aditivos) {
+            receita.aditivos.forEach(adi => adicionarAditivoRow(adi.nome, adi.pct));
+        }
+
+        calcularGramas();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function deletarReceita(id, event) {
+        event.stopPropagation();
+        if(confirm("Deseja apagar este registro do banco de dados?")) {
+            receitasSalvas = receitasSalvas.filter(r => r.id !== id);
+            localStorage.setItem('receitas_cone6', JSON.stringify(receitasSalvas));
+            renderizarLista();
+        }
+    }
+
+    function renderizarLista() {
+        const lista = document.getElementById('listaSalvas');
+        lista.innerHTML = '';
+
+        receitasSalvas.forEach(rec => {
+            const item = document.createElement('div');
+            item.className = 'item-receita';
+            item.onclick = () => carregarReceita(rec.id);
+            
+            const al = parseFloat(rec.quimAlumina) || 1;
+            const si = parseFloat(rec.quimSilica) || 0;
+            const rel = si / al;
+
+            item.innerHTML = `
+                <div>
+                    <strong>${rec.nome}</strong> <br>
+                    <small style="color:#757575;">Argila preferencial: ${rec.tipoArgila} | Superfície: ${rec.textura} | Relação Si:Al: ${rel.toFixed(1)}</small>
+                </div>
+                <button class="btn btn-danger" onclick="deletarReceita(${rec.id}, event)">Excluir</button>
+            `;
+            lista.appendChild(item);
+        });
+    }
+
+    window.onload = inicializarApp;
+</script>
+
+</body>
+</html>
